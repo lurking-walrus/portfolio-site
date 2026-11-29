@@ -38,7 +38,9 @@ describe("portfolio content", () => {
 
 	it("gives every AI infrastructure project a public code link, or says why not", () => {
 		for (const project of projects.filter((p) => p.aiInfra)) {
-			const hasPublicCode = project.links?.some((l) => l.url.includes("github.com/kornsour/"));
+			const hasPublicCode = project.links?.some((l) =>
+				l.url.startsWith("https://github.com/kornsour/"),
+			);
 			// A private repo is allowed to lead the grid only if the card explains
 			// itself — an unexplained card with no code link reads as vapor.
 			if (!hasPublicCode) {

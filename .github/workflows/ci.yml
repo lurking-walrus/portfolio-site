@@ -3,6 +3,9 @@ on:
   pull_request:
   push:
     branches: [main]
+permissions:
+  contents: read
+
 jobs:
   ci:
     uses: lurking-walrus/gh-automation/.github/workflows/ci.yml@9755c5a968c76d19c7f54017d4bcd1b314810426 # main 2026-11-26
