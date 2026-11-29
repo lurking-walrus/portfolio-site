@@ -22,3 +22,13 @@ output "distribution_id" {
   description = "CloudFront distribution ID used for invalidations"
   value       = aws_cloudfront_distribution.site.id
 }
+
+output "certificate_arn" {
+  description = "Validated us-east-1 ACM certificate for the aliases"
+  value       = aws_acm_certificate_validation.site.certificate_arn
+}
+
+output "aliases" {
+  description = "Hostnames the distribution answers on"
+  value       = local.all_aliases
+}

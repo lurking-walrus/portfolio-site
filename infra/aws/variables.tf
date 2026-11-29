@@ -1,19 +1,32 @@
-variable "aliases" {
-  description = "Production domain aliases. Keep empty for the CloudFront staging deployment."
-  type        = list(string)
-  default     = []
-}
-
-variable "acm_certificate_arn" {
-  description = "Validated us-east-1 ACM certificate for aliases. Keep null for staging."
+variable "domain_name" {
+  description = "Canonical production host. www.<domain_name> is served too and 301s here."
   type        = string
-  default     = null
-  nullable    = true
+  default     = "akaiserauer.com"
 }
 
-check "custom_domain_certificate" {
-  assert {
-    condition     = (length(var.aliases) == 0) == (var.acm_certificate_arn == null)
-    error_message = "aliases and acm_certificate_arn must be configured together."
-  }
+variable "cloudflare_zone_id" {
+  description = "Cloudflare zone id of domain_name. Public, not a secret; set as the CLOUDFLARE_ZONE_ID Actions variable."
+  type        = string
+}
+
+variable "legacy_domain_name" {
+  description = "Previous domain. It and www.<legacy_domain_name> are aliases that 301 to domain_name."
+  type        = string
+  default     = "andrewkaiserauer.com"
+}
+
+variable "cloudflare_legacy_zone_id" {
+  description = "Cloudflare zone id of legacy_domain_name. Set as the CLOUDFLARE_LEGACY_ZONE_ID Actions variable."
+  type        = string
+}
+
+variable "create_dns_records" {
+  description = <<-EOT
+    Create the DNS-only CNAMEs that point domain_name, the legacy domain and their www hosts at CloudFront.
+    Keep false until the Worker custom domains and routes (both zones) are removed: while
+    they exist Cloudflare refuses a second record on the same name. The ACM
+    validation records are created regardless, since they sit on other names.
+  EOT
+  type        = bool
+  default     = false
 }
