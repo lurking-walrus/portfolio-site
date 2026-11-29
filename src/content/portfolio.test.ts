@@ -33,7 +33,11 @@ describe("portfolio content", () => {
 			}
 		}
 		const deCuisine = projects.find((p) => p.name === "deCuisine");
-		expect(deCuisine?.links?.some((l) => l.url.includes("github.com"))).toBe(false);
+		expect(
+			deCuisine?.links?.some(
+				(l) => new URL(l.url, "https://example.invalid").hostname === "github.com",
+			),
+		).toBe(false);
 	});
 
 	it("gives every AI infrastructure project a public code link, or says why not", () => {
