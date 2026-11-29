@@ -3,7 +3,7 @@
 > **Being retired.** The owner is moving hosting to AWS (S3 + CloudFront in
 > `infra/aws`, Cloudflare for DNS only). Until the cutover in
 > [`docs/setup/deployment.md`](../../docs/setup/deployment.md) this Worker is
-> still production. Setting the `AWS_EDGE_DNS_CUTOVER` variable stops
+> still production. The `andrewkaiserauer.com` 301 moves to CloudFront too. Setting the `AWS_EDGE_DNS_CUTOVER` variable stops
 > `cloudflare-deploy.yml`; delete this directory after the observation window.
 
 This Worker is the CDN layer for portfolio-site. It exists because AWS refuses to create

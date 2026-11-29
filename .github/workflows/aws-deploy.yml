@@ -82,6 +82,7 @@ jobs:
         env:
           CLOUDFLARE_DNS_API_TOKEN: ${{ secrets.CLOUDFLARE_DNS_API_TOKEN }}
           CLOUDFLARE_ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID }}
+          CLOUDFLARE_LEGACY_ZONE_ID: ${{ vars.CLOUDFLARE_LEGACY_ZONE_ID }}
         # Fail loudly, like cloudflare-deploy.yml: a silent no-op here would
         # leave a green run and an unchanged site.
         run: |
@@ -91,6 +92,10 @@ jobs:
           fi
           if [ -z "${CLOUDFLARE_ZONE_ID:-}" ]; then
             echo "::error::CLOUDFLARE_ZONE_ID is not set. Add the akaiserauer.com zone id as an Actions variable." >&2
+            exit 1
+          fi
+          if [ -z "${CLOUDFLARE_LEGACY_ZONE_ID:-}" ]; then
+            echo "::error::CLOUDFLARE_LEGACY_ZONE_ID is not set. Add the andrewkaiserauer.com zone id as an Actions variable." >&2
             exit 1
           fi
       - name: Initialize OpenTofu
@@ -103,6 +108,7 @@ jobs:
           # CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are not used here.
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DNS_API_TOKEN }}
           TF_VAR_cloudflare_zone_id: ${{ vars.CLOUDFLARE_ZONE_ID }}
+          TF_VAR_cloudflare_legacy_zone_id: ${{ vars.CLOUDFLARE_LEGACY_ZONE_ID }}
           # The apex/www CNAMEs are created only after the Worker's custom
           # domains are removed; until then Cloudflare would refuse them.
           TF_VAR_create_dns_records: ${{ vars.AWS_EDGE_DNS_CUTOVER == 'true' }}

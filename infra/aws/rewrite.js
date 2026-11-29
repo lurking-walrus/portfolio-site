@@ -24,7 +24,8 @@ function handler(event) {
 	var request = event.request;
 	var uri = request.uri;
 
-	// www (and any other alias) -> apex, 301, path and query preserved. The
+	// www, andrewkaiserauer.com and www.andrewkaiserauer.com (any alias that is
+	// not the canonical host) -> apex, 301, path and query preserved. The
 	// *.cloudfront.net staging hostname is left alone so the distribution can
 	// be tested before DNS moves, as the Worker did for workers.dev.
 	var host = request.headers.host ? request.headers.host.value : CANONICAL_HOST;

@@ -3,7 +3,14 @@ locals {
   # (arn:aws:s3:::portfolio-site-*) covers it.
   bucket_name = "portfolio-site-${local.account_id}"
   aliases     = [var.domain_name, "www.${var.domain_name}"]
-  csp         = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+  legacy      = [var.legacy_domain_name, "www.${var.legacy_domain_name}"]
+  all_aliases = concat(local.aliases, local.legacy)
+  # Which zone each hostname lives in.
+  zone_ids = merge(
+    { for h in local.aliases : h => var.cloudflare_zone_id },
+    { for h in local.legacy : h => var.cloudflare_legacy_zone_id },
+  )
+  csp = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
 }
 
 resource "aws_s3_bucket" "site" {
@@ -142,7 +149,7 @@ resource "aws_cloudfront_response_headers_policy" "security" {
 }
 
 resource "aws_cloudfront_distribution" "site" {
-  aliases             = local.aliases
+  aliases             = local.all_aliases
   comment             = "portfolio-site static export"
   default_root_object = "index.html"
   enabled             = true

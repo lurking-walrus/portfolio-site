@@ -30,8 +30,9 @@ Worker custom domain holds. The DNS token is a separate, DNS-edit-only secret
 
 - One more thing the owner applies by hand the first time (role, state bucket,
   first apply); steps are in `docs/setup/deployment.md`.
-- The legacy `andrewkaiserauer.com` 301 is not part of this stack. Deleting the
-  Worker ends it unless that domain is added as an alias or kept on a minimal
-  Worker.
+- `andrewkaiserauer.com` and www are aliases on the same certificate and
+  distribution; the viewer-request function 301s them to the apex, so the old
+  domain keeps working after the Worker is deleted. Its DNS is managed in its
+  own zone (`CLOUDFLARE_LEGACY_ZONE_ID`) with the same DNS-edit token.
 - Removing the Worker custom domains and creating the CNAMEs leaves a short
   window with no record; do it in one sitting.

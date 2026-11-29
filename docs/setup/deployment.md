@@ -36,11 +36,11 @@ What the stack holds:
 | Piece | Resource |
 | --- | --- |
 | Private bucket `portfolio-site-410536315347`, no public access, CloudFront-only via OAC | `main.tf` |
-| Distribution, aliases `akaiserauer.com` and `www.akaiserauer.com` | `main.tf` |
+| Distribution, aliases `akaiserauer.com`, `www.akaiserauer.com`, `andrewkaiserauer.com`, `www.andrewkaiserauer.com` | `main.tf` |
 | Security headers (same set as the Worker) | response-headers policy in `main.tf` |
-| Clean URLs and www -> apex 301 | viewer-request function `rewrite.js` |
+| Clean URLs; www and andrewkaiserauer.com -> apex 301 | viewer-request function `rewrite.js` |
 | 403/404 -> `/404.html` with status 404 | `custom_error_response` in `main.tf` |
-| ACM certificate in us-east-1, DNS-validated | `dns.tf` |
+| ACM certificate in us-east-1 (all four names), DNS-validated in each name's zone | `dns.tf` |
 | Validation CNAMEs and, at cutover, the apex and www CNAMEs (DNS-only) | `dns.tf`, Cloudflare provider |
 
 `.github/workflows/aws-deploy.yml` deploys it. It is inert until switched on:
@@ -56,7 +56,7 @@ What the stack holds:
 1. **DNS token.** Create a Cloudflare API token with `Zone > DNS > Edit` on the
    `akaiserauer.com` zone only (no Workers, no account permissions). Store it as
    the org secret `CLOUDFLARE_DNS_API_TOKEN`, shared with this repository. Add
-   the zone id as the repository variable `CLOUDFLARE_ZONE_ID`.
+   the zone ids as repository variables `CLOUDFLARE_ZONE_ID` (akaiserauer.com) and `CLOUDFLARE_LEGACY_ZONE_ID` (andrewkaiserauer.com). The org DNS token covers both zones.
 2. **State bucket.** Once, with `management-admin`:
    `aws s3api create-bucket --bucket portfolio-site-tofu-state-410536315347 --region us-west-2 --create-bucket-configuration LocationConstraint=us-west-2`,
    then enable versioning, AES-256 default encryption and the public-access
@@ -74,7 +74,9 @@ What the stack holds:
    before DNS moves.
 6. **Cut over.** Set `AWS_EDGE_DNS_CUTOVER=true` (this stops Worker deploys, which
    would otherwise re-attach the domains), remove the `akaiserauer.com` and
-   `www.akaiserauer.com` custom domains from `portfolio-edge`, then dispatch
+   `www.akaiserauer.com` custom domains from `portfolio-edge`, remove the two
+   `andrewkaiserauer.com` routes and delete that zone's existing proxied apex
+   and www records (Cloudflare will not create a CNAME over them), then dispatch
    **apply** to create the CNAMEs. Expect a short gap between removing the
    Worker domains and the CNAMEs resolving; do not merge in between.
 7. **Turn on auto-deploy.** Set `AWS_EDGE_ENABLED=true`.

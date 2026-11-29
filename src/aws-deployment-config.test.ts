@@ -76,6 +76,14 @@ describe("AWS static deployment profile", () => {
 		expect(run("www.akaiserauer.com", "/")?.headers?.location.value).toBe(
 			"https://akaiserauer.com/",
 		);
+		// The previous domain and its www keep redirecting to the apex.
+		for (const host of ["andrewkaiserauer.com", "www.andrewkaiserauer.com"]) {
+			const legacy = run(host, "/research/model-routing", { q: { value: "a" } });
+			expect(legacy?.statusCode).toBe(301);
+			expect(legacy?.headers?.location.value).toBe(
+				"https://akaiserauer.com/research/model-routing?q=a",
+			);
+		}
 		// The staging hostname stays usable for verification before DNS moves.
 		expect(run("d111111abcdef8.cloudfront.net", "/")?.uri).toBe("/index.html");
 		expect(run("akaiserauer.com", "/")?.uri).toBe("/index.html");
@@ -90,7 +98,9 @@ describe("AWS static deployment profile", () => {
 		expect(dns).toContain("proxied = false");
 		expect(dns).not.toContain("proxied = true");
 		expect(main).toContain("aws_acm_certificate_validation.site.certificate_arn");
-		expect(main).toContain("aliases             = local.aliases");
+		expect(main).toContain("aliases             = local.all_aliases");
+		expect(main).toContain("www.$" + "{var.legacy_domain_name}");
+		expect(dns).toContain("local.zone_ids[each.value]");
 	});
 
 	it("keeps the AWS path inert until the owner flips the variables", async () => {
@@ -104,6 +114,7 @@ describe("AWS static deployment profile", () => {
 		expect(cloudflare).toContain("vars.AWS_EDGE_DNS_CUTOVER != 'true'");
 		// The Cloudflare token for DNS is a different secret from the Worker's.
 		expect(aws).toContain("secrets.CLOUDFLARE_DNS_API_TOKEN");
+		expect(aws).toContain("vars.CLOUDFLARE_LEGACY_ZONE_ID");
 		expect(aws).not.toContain("secrets.CLOUDFLARE_API_TOKEN");
 		expect(aws).not.toContain("secrets.CLOUDFLARE_ACCOUNT_ID");
 	});

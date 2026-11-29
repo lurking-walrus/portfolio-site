@@ -3,7 +3,7 @@ resource "aws_acm_certificate" "site" {
   provider = aws.us_east_1
 
   domain_name               = var.domain_name
-  subject_alternative_names = ["www.${var.domain_name}"]
+  subject_alternative_names = slice(local.all_aliases, 1, length(local.all_aliases))
   validation_method         = "DNS"
 
   lifecycle {
@@ -13,16 +13,17 @@ resource "aws_acm_certificate" "site" {
 
 # DNS-only validation CNAMEs. They sit on _<hash>.<domain> names, so they never
 # collide with the Worker's custom-domain records and can be created before the
-# cutover.
+# cutover. Each goes in the zone its hostname belongs to.
 resource "cloudflare_dns_record" "acm_validation" {
   for_each = {
     for dvo in aws_acm_certificate.site.domain_validation_options : dvo.domain_name => {
+      zone_id = local.zone_ids[dvo.domain_name]
       name    = trimsuffix(dvo.resource_record_name, ".")
       content = trimsuffix(dvo.resource_record_value, ".")
     }
   }
 
-  zone_id = var.cloudflare_zone_id
+  zone_id = each.value.zone_id
   name    = each.value.name
   type    = "CNAME"
   content = each.value.content
@@ -42,9 +43,9 @@ resource "aws_acm_certificate_validation" "site" {
 # CloudFront and Cloudflare proxies nothing. The apex CNAME works because
 # Cloudflare flattens it. Gated by create_dns_records; see variables.tf.
 resource "cloudflare_dns_record" "site" {
-  for_each = var.create_dns_records ? toset(local.aliases) : toset([])
+  for_each = var.create_dns_records ? toset(local.all_aliases) : toset([])
 
-  zone_id = var.cloudflare_zone_id
+  zone_id = local.zone_ids[each.value]
   name    = each.value
   type    = "CNAME"
   content = aws_cloudfront_distribution.site.domain_name

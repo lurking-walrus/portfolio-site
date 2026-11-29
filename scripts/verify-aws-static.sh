@@ -43,6 +43,13 @@ if [ "${VERIFY_ALIASES:-}" = "true" ]; then
 	test "$redirect" = "301 https://${canonical}/writing/agent-guardrails?x=1"
 
 	# Unknown pages are a real 404, as with the Worker's 404-page handling.
+	# The previous domain keeps working: 301 to the canonical host.
+	legacy="${LEGACY_HOST:-andrewkaiserauer.com}"
+	for legacy_host in "$legacy" "www.${legacy}"; do
+		legacy_redirect="$(curl --silent --show-error --resolve "${legacy_host}:443:${edge_ip}" --output /dev/null --write-out '%{http_code} %{redirect_url}' "https://${legacy_host}/writing/agent-guardrails?x=1")"
+		test "$legacy_redirect" = "301 https://${canonical}/writing/agent-guardrails?x=1"
+	done
+
 	missing_status="$(curl --silent --show-error --resolve "${canonical}:443:${edge_ip}" --output /dev/null --write-out '%{http_code}' "https://${canonical}/no-such-page")"
 	test "$missing_status" = "404"
 fi

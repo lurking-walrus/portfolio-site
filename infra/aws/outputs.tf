@@ -30,5 +30,5 @@ output "certificate_arn" {
 
 output "aliases" {
   description = "Hostnames the distribution answers on"
-  value       = local.aliases
+  value       = local.all_aliases
 }

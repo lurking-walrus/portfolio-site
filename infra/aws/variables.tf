@@ -9,10 +9,21 @@ variable "cloudflare_zone_id" {
   type        = string
 }
 
+variable "legacy_domain_name" {
+  description = "Previous domain. It and www.<legacy_domain_name> are aliases that 301 to domain_name."
+  type        = string
+  default     = "andrewkaiserauer.com"
+}
+
+variable "cloudflare_legacy_zone_id" {
+  description = "Cloudflare zone id of legacy_domain_name. Set as the CLOUDFLARE_LEGACY_ZONE_ID Actions variable."
+  type        = string
+}
+
 variable "create_dns_records" {
   description = <<-EOT
-    Create the DNS-only CNAMEs that point domain_name and www at CloudFront.
-    Keep false until the Cloudflare Worker's custom domains are removed: while
+    Create the DNS-only CNAMEs that point domain_name, the legacy domain and their www hosts at CloudFront.
+    Keep false until the Worker custom domains and routes (both zones) are removed: while
     they exist Cloudflare refuses a second record on the same name. The ACM
     validation records are created regardless, since they sit on other names.
   EOT
