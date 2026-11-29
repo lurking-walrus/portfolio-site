@@ -38,9 +38,15 @@ jobs:
     # workflow_run fires on failure and cancellation too, so the conclusion must
     # be checked explicitly. workflow_dispatch carries no workflow_run payload,
     # hence the separate branch of the condition.
+    #
+    # AWS_EDGE_DNS_CUTOVER is set by the owner at the AWS cutover
+    # (docs/setup/deployment.md). From then on this workflow stops deploying:
+    # `wrangler deploy` re-attaches the custom domains in wrangler.jsonc, which
+    # would take akaiserauer.com back from CloudFront. Unset, nothing changes.
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      github.event.workflow_run.conclusion == 'success'
+      vars.AWS_EDGE_DNS_CUTOVER != 'true' &&
+      (github.event_name == 'workflow_dispatch' ||
+      github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     environment: cloudflare-production
     timeout-minutes: 15

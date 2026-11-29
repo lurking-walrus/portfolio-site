@@ -68,21 +68,22 @@ pnpm build        # portable static export → out/
 
 ## Deploy
 
-Every build is a portable static export (`out/`). Production is a Cloudflare
-Worker (`infra/cloudflare`) that serves that export from the edge and applies
-the security headers, in front of `akaiserauer.com`:
+Every build is a portable static export (`out/`). Production is currently a
+Cloudflare Worker (`infra/cloudflare`) that serves that export from the edge and
+applies the security headers, in front of `akaiserauer.com`:
 
 ```bash
 pnpm build
 cd infra/cloudflare && npx wrangler deploy
 ```
 
-An AWS-native profile — a private S3 origin behind CloudFront, no Lambda
-runtime — lives in `infra/aws` and is dispatched via the **AWS static deploy**
-GitHub Actions workflow once AWS account verification for CloudFront clears;
-until then it isn't deployable. No env vars are required for either target;
-set `NEXT_PUBLIC_APP_URL` only if the domain changes.
+The replacement, an AWS-native profile (private S3 origin behind CloudFront,
+ACM certificate, DNS-only CNAMEs in Cloudflare, no Lambda runtime), lives in
+`infra/aws` and is deployed by the **AWS static deploy** workflow. It is off
+until the owner follows the cutover steps in the deployment doc and sets the
+`AWS_EDGE_ENABLED` variable. No env vars are required for either target; set
+`NEXT_PUBLIC_APP_URL` only if the domain changes.
 
 See [`docs/setup/deployment.md`](./docs/setup/deployment.md) and
 [ADR-0018](./docs/adr/0018-portable-static-export.md) for the full picture,
-including why Cloudflare is standing in for CloudFront.
+including the cutover order.

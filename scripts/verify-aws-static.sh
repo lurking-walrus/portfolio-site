@@ -25,3 +25,24 @@ for route in /icon /opengraph-image; do
 	content_type="$(curl --fail --silent --show-error --head "${STAGING_ORIGIN}${route}" | tr -d '\r' | awk -F': ' 'tolower($1) == "content-type" { print tolower($2) }')"
 	test "$content_type" = "image/png"
 done
+
+# Custom-domain checks (VERIFY_ALIASES=true). The production hostnames are
+# pinned to the distribution's own addresses with --resolve, so this proves the
+# alias, the ACM certificate and the www redirect work before DNS points there.
+if [ "${VERIFY_ALIASES:-}" = "true" ]; then
+	canonical="${CANONICAL_HOST:-akaiserauer.com}"
+	edge_host="${STAGING_ORIGIN#https://}"
+	edge_ip="$(getent hosts "$edge_host" | awk 'NR == 1 { print $1 }')"
+	test -n "$edge_ip"
+
+	apex_status="$(curl --silent --show-error --resolve "${canonical}:443:${edge_ip}" --output /dev/null --write-out '%{http_code}' "https://${canonical}/")"
+	test "$apex_status" = "200"
+
+	# www -> apex, 301, path and query preserved (what the Worker did).
+	redirect="$(curl --silent --show-error --resolve "www.${canonical}:443:${edge_ip}" --output /dev/null --write-out '%{http_code} %{redirect_url}' "https://www.${canonical}/writing/agent-guardrails?x=1")"
+	test "$redirect" = "301 https://${canonical}/writing/agent-guardrails?x=1"
+
+	# Unknown pages are a real 404, as with the Worker's 404-page handling.
+	missing_status="$(curl --silent --show-error --resolve "${canonical}:443:${edge_ip}" --output /dev/null --write-out '%{http_code}' "https://${canonical}/no-such-page")"
+	test "$missing_status" = "404"
+fi

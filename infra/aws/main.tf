@@ -1,6 +1,8 @@
 locals {
-  account_id  = "915275040938"
-  bucket_name = "lurking-walrus-portfolio-site-${local.account_id}"
+  # Starts with `portfolio-site-` so the deploy role's per-app S3 statement
+  # (arn:aws:s3:::portfolio-site-*) covers it.
+  bucket_name = "portfolio-site-${local.account_id}"
+  aliases     = [var.domain_name, "www.${var.domain_name}"]
   csp         = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
 }
 
@@ -61,7 +63,7 @@ resource "aws_cloudfront_origin_access_control" "site" {
 
 resource "aws_cloudfront_function" "rewrite" {
   name    = "portfolio-site-clean-paths"
-  comment = "Rewrite exported Next.js routes to their S3 html objects"
+  comment = "Redirect non-canonical hosts to the apex; rewrite exported Next.js routes to their S3 html objects"
   runtime = "cloudfront-js-2.0"
   publish = true
   code    = file("${path.module}/rewrite.js")
@@ -140,7 +142,7 @@ resource "aws_cloudfront_response_headers_policy" "security" {
 }
 
 resource "aws_cloudfront_distribution" "site" {
-  aliases             = var.aliases
+  aliases             = local.aliases
   comment             = "portfolio-site static export"
   default_root_object = "index.html"
   enabled             = true
@@ -192,10 +194,11 @@ resource "aws_cloudfront_distribution" "site" {
   }
 
   viewer_certificate {
-    acm_certificate_arn            = var.acm_certificate_arn
-    cloudfront_default_certificate = var.acm_certificate_arn == null
-    minimum_protocol_version       = var.acm_certificate_arn == null ? "TLSv1" : "TLSv1.2_2021"
-    ssl_support_method             = var.acm_certificate_arn == null ? null : "sni-only"
+    # The validated certificate, so the distribution cannot be created or
+    # updated before DNS validation has finished.
+    acm_certificate_arn      = aws_acm_certificate_validation.site.certificate_arn
+    minimum_protocol_version = "TLSv1.2_2021"
+    ssl_support_method       = "sni-only"
   }
 }
 

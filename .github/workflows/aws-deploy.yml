@@ -1,6 +1,21 @@
 name: AWS static deploy
 
+# Production deploy for akaiserauer.com once the owner turns it on: S3 +
+# CloudFront (OAC) in the Lurking Walrus account, DNS-only CNAMEs in Cloudflare.
+# See docs/setup/deployment.md for the cutover order.
+#
+# INERT BY DEFAULT. The push-to-main path below runs only when the repository
+# variable AWS_EDGE_ENABLED is exactly "true"; unset, it is skipped and
+# cloudflare-deploy.yml keeps publishing the Worker. A manual dispatch is
+# always available so the owner can plan and apply before flipping anything.
+
 on:
+  # Same trigger shape as cloudflare-deploy.yml: only after CI has gone green on
+  # main, never racing it.
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       mode:
@@ -22,13 +37,26 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main'
+    # workflow_run fires on failure and cancellation too, so the conclusion is
+    # checked. The push path additionally needs the AWS_EDGE_ENABLED switch.
+    if: >-
+      github.ref == 'refs/heads/main' && (
+        github.event_name == 'workflow_dispatch' ||
+        (github.event.workflow_run.conclusion == 'success' && vars.AWS_EDGE_ENABLED == 'true')
+      )
     runs-on: ubuntu-latest
     environment: aws-production
     timeout-minutes: 45
+    env:
+      # A push to main always applies; a dispatch picks plan or apply.
+      MODE: ${{ github.event_name == 'workflow_run' && 'apply' || inputs.mode }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # Deploy the exact commit CI passed on, not whatever main's tip is by
+          # the time this runs.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
@@ -45,23 +73,46 @@ jobs:
         with:
           aws-region: us-west-2
           role-session-name: portfolio-site-${{ github.run_id }}
-          role-to-assume: arn:aws:iam::915275040938:role/portfolio-site-github-deploy
+          role-to-assume: arn:aws:iam::410536315347:role/portfolio-site-github-deploy
       - name: Verify deployment identity
         run: |
           account_id="$(aws sts get-caller-identity --query Account --output text)"
-          test "$account_id" = "915275040938"
+          test "$account_id" = "410536315347"
+      - name: Require DNS credentials
+        env:
+          CLOUDFLARE_DNS_API_TOKEN: ${{ secrets.CLOUDFLARE_DNS_API_TOKEN }}
+          CLOUDFLARE_ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID }}
+        # Fail loudly, like cloudflare-deploy.yml: a silent no-op here would
+        # leave a green run and an unchanged site.
+        run: |
+          if [ -z "${CLOUDFLARE_DNS_API_TOKEN:-}" ]; then
+            echo "::error::CLOUDFLARE_DNS_API_TOKEN is not set. Create the DNS-edit-only org secret (docs/setup/deployment.md, step 1) and grant this repository access." >&2
+            exit 1
+          fi
+          if [ -z "${CLOUDFLARE_ZONE_ID:-}" ]; then
+            echo "::error::CLOUDFLARE_ZONE_ID is not set. Add the akaiserauer.com zone id as an Actions variable." >&2
+            exit 1
+          fi
       - name: Initialize OpenTofu
         working-directory: infra/aws
         run: tofu init -input=false
       - name: Plan infrastructure
         working-directory: infra/aws
+        env:
+          # Only the DNS-edit token reaches the provider. The Worker-capable
+          # CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are not used here.
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DNS_API_TOKEN }}
+          TF_VAR_cloudflare_zone_id: ${{ vars.CLOUDFLARE_ZONE_ID }}
+          # The apex/www CNAMEs are created only after the Worker's custom
+          # domains are removed; until then Cloudflare would refuse them.
+          TF_VAR_create_dns_records: ${{ vars.AWS_EDGE_DNS_CUTOVER == 'true' }}
         run: tofu plan -input=false -out=portfolio.tfplan
       - name: Apply infrastructure
-        if: inputs.mode == 'apply'
+        if: env.MODE == 'apply'
         working-directory: infra/aws
         run: tofu apply -input=false -auto-approve portfolio.tfplan
       - name: Read deployment outputs
-        if: inputs.mode == 'apply'
+        if: env.MODE == 'apply'
         id: aws
         working-directory: infra/aws
         run: |
@@ -70,7 +121,7 @@ jobs:
           echo "distribution_id=$(tofu output -raw distribution_id)" >> "$GITHUB_OUTPUT"
           echo "domain=$(tofu output -raw distribution_domain_name)" >> "$GITHUB_OUTPUT"
       - name: Upload short-lived site objects
-        if: inputs.mode == 'apply'
+        if: env.MODE == 'apply'
         run: |
           aws s3 sync out "s3://${{ steps.aws.outputs.bucket }}" \
             --delete \
@@ -79,13 +130,13 @@ jobs:
             --exclude "icon" \
             --exclude "opengraph-image"
       - name: Upload immutable Next.js assets
-        if: inputs.mode == 'apply'
+        if: env.MODE == 'apply'
         run: |
           aws s3 sync out/_next/static "s3://${{ steps.aws.outputs.bucket }}/_next/static" \
             --delete \
             --cache-control "public,max-age=31536000,immutable"
       - name: Upload metadata images with explicit MIME types
-        if: inputs.mode == 'apply'
+        if: env.MODE == 'apply'
         run: |
           aws s3 cp out/icon "s3://${{ steps.aws.outputs.bucket }}/icon" \
             --content-type image/png \
@@ -94,16 +145,19 @@ jobs:
             --content-type image/png \
             --cache-control "public,max-age=86400"
       - name: Invalidate and wait for CloudFront
-        if: inputs.mode == 'apply'
+        if: env.MODE == 'apply'
         run: |
           aws cloudfront create-invalidation \
             --distribution-id "${{ steps.aws.outputs.distribution_id }}" \
             --paths "/*"
           aws cloudfront wait distribution-deployed \
             --id "${{ steps.aws.outputs.distribution_id }}"
-      - name: Verify staging routes and headers
-        if: inputs.mode == 'apply'
+      - name: Verify routes, headers and aliases
+        if: env.MODE == 'apply'
         env:
           S3_ORIGIN: https://${{ steps.aws.outputs.bucket_domain }}
           STAGING_ORIGIN: https://${{ steps.aws.outputs.domain }}
+          # Also exercises the www redirect and the custom-domain certificate
+          # by pinning the production hostnames to the distribution.
+          VERIFY_ALIASES: "true"
         run: ./scripts/verify-aws-static.sh

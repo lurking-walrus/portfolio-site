@@ -3,12 +3,11 @@
 `pnpm build` writes the complete deployable site to `out/`. There is no Next.js
 server artifact and no request-time application compute.
 
-## Production: Cloudflare Worker
+## Production today: Cloudflare Worker
 
-`infra/cloudflare` is the live production path. AWS refuses to create
-CloudFront distributions in this account (verification gate, support case
-178741276400319), so a Cloudflare Worker does that routing job instead and
-applies the security headers a static export can't emit itself:
+`infra/cloudflare` is what serves akaiserauer.com until the owner cuts over to
+AWS (below). `.github/workflows/cloudflare-deploy.yml` runs `wrangler deploy`
+after CI passes on `main`:
 
 ```bash
 pnpm build
@@ -21,29 +20,67 @@ if that ever changes.
 
 `infra/cloudflare/worker.js` applies the production security headers (CSP,
 HSTS, frame options, MIME, referrer, DNS-prefetch, permissions) that Next.js
-cannot emit in static-export mode, and forces `www` → apex. Verify them after
-every deploy. See [`infra/cloudflare/README.md`](../../infra/cloudflare/README.md)
-for the deploy details and two request-handling bugs already fixed there.
+cannot emit in static-export mode, 301s `www` and the old domain to the apex,
+and sets `image/png` on the two extensionless metadata images. See
+[`infra/cloudflare/README.md`](../../infra/cloudflare/README.md).
 
-## Pending: AWS S3/CloudFront
+## Next: AWS S3/CloudFront (`infra/aws`)
 
-The accepted long-term profile lives in `infra/aws`; `.github/workflows/aws-deploy.yml`
-builds, plans, uploads, and verifies it through GitHub OIDC. The protected
-`aws-production` environment trusts only `main`. It cannot deploy until AWS
-clears the CloudFront verification gate above.
+Target: Lurking Walrus account `410536315347` (CloudFront works there since
+2026-09-03). The stack was **never applied**: its only run (2026-08-15) was a
+plan, against the old Applications account, which is now empty. Cloudflare
+keeps DNS and registration only.
 
-Once the Applications account is verified for CloudFront resource creation:
+What the stack holds:
 
-1. Merge the shared `portfolio-site-github-deploy` OIDC role and configure the
-   GitHub `aws-production` environment to allow only `main`.
-2. Dispatch **AWS static deploy** in `plan` mode and review the exact additions.
-3. Dispatch it in `apply` mode. The workflow uploads `out/` with explicit cache
-   and MIME metadata, invalidates CloudFront, waits for deployment, and verifies
-   the staging hostname.
-4. Decide the retained production domain, issue and validate its ACM certificate
-   in `us-east-1`, then set `aliases` and `acm_certificate_arn` together.
-5. Validate the custom domain before cutting the Cloudflare DNS record over
-   from the Worker to CloudFront.
+| Piece | Resource |
+| --- | --- |
+| Private bucket `portfolio-site-410536315347`, no public access, CloudFront-only via OAC | `main.tf` |
+| Distribution, aliases `akaiserauer.com` and `www.akaiserauer.com` | `main.tf` |
+| Security headers (same set as the Worker) | response-headers policy in `main.tf` |
+| Clean URLs and www -> apex 301 | viewer-request function `rewrite.js` |
+| 403/404 -> `/404.html` with status 404 | `custom_error_response` in `main.tf` |
+| ACM certificate in us-east-1, DNS-validated | `dns.tf` |
+| Validation CNAMEs and, at cutover, the apex and www CNAMEs (DNS-only) | `dns.tf`, Cloudflare provider |
+
+`.github/workflows/aws-deploy.yml` deploys it. It is inert until switched on:
+
+- `workflow_dispatch` (plan or apply) always works.
+- The push-to-main path (after CI, like the Worker workflow) runs only when the
+  Actions variable `AWS_EDGE_ENABLED` is `true`.
+- The apex/www CNAMEs are created only when `AWS_EDGE_DNS_CUTOVER` is `true`.
+  Setting it also stops `cloudflare-deploy.yml`.
+
+### Cutover, in order (owner)
+
+1. **DNS token.** Create a Cloudflare API token with `Zone > DNS > Edit` on the
+   `akaiserauer.com` zone only (no Workers, no account permissions). Store it as
+   the org secret `CLOUDFLARE_DNS_API_TOKEN`, shared with this repository. Add
+   the zone id as the repository variable `CLOUDFLARE_ZONE_ID`.
+2. **State bucket.** Once, with `management-admin`:
+   `aws s3api create-bucket --bucket portfolio-site-tofu-state-410536315347 --region us-west-2 --create-bucket-configuration LocationConstraint=us-west-2`,
+   then enable versioning, AES-256 default encryption and the public-access
+   block on it.
+3. **Deploy role.** `portfolio-site-github-deploy` does not exist. Create it in
+   Lurking-Walrus/.github-private (`infra/aws-app-roles/portfolio-site/`) with
+   the settings in the PR that introduced this stack. The workflow names the
+   role directly, so no variable is needed.
+4. **Plan, then apply** with **AWS static deploy** (`workflow_dispatch`, `main`).
+   The first apply creates the bucket, certificate (and its validation CNAMEs),
+   distribution, then uploads `out/`.
+5. **Test** through the `cloudfront.net` domain in the apply log. The verify
+   step also checks the production hostnames against the distribution
+   (`--resolve`), so the alias, the certificate and the www redirect are proven
+   before DNS moves.
+6. **Cut over.** Set `AWS_EDGE_DNS_CUTOVER=true` (this stops Worker deploys, which
+   would otherwise re-attach the domains), remove the `akaiserauer.com` and
+   `www.akaiserauer.com` custom domains from `portfolio-edge`, then dispatch
+   **apply** to create the CNAMEs. Expect a short gap between removing the
+   Worker domains and the CNAMEs resolving; do not merge in between.
+7. **Turn on auto-deploy.** Set `AWS_EDGE_ENABLED=true`.
+8. After the observation window, delete the Worker and `infra/cloudflare`,
+   `cloudflare-deploy.yml` and `scripts/verify-cloudflare-static.sh`, and remove
+   the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets.
 
 The profile uses an unversioned private bucket, AES-256 S3 encryption, signed
 OAC requests, `PriceClass_100`, a five-minute HTML default, immutable hashed
@@ -52,9 +89,6 @@ Function. It deliberately omits Lambda, Lambda@Edge, WAF, access-log delivery,
 Origin Shield, and provisioned capacity to avoid standing charges at this site's
 traffic level.
 
-Do not create this stack until the account-level CloudFront verification blocker
-is cleared; an S3-only partial deployment does not provide a usable staging URL.
-
 ## Post-deploy checklist
 
 1. `https://akaiserauer.com` loads with a valid certificate; `www` redirects.
@@ -62,12 +96,11 @@ is cleared; an S3-only partial deployment does not provide a usable staging URL.
 3. OG card renders (paste the URL into a LinkedIn/Slack preview).
 4. `robots.txt` and `sitemap.xml` reference the production domain.
 5. The CSP, HSTS, frame, MIME, referrer, DNS-prefetch, and permissions headers
-   match the policy in `infra/cloudflare/worker.js` (and, once live,
-   `infra/aws/main.tf`).
+   match the policy in `infra/cloudflare/worker.js` and `infra/aws/main.tf`.
 6. The S3 origin rejects direct unauthenticated requests (once the AWS profile
    is live).
 7. CloudFront metrics show requests on the AWS distribution for the observation
-   window before the Cloudflare Worker route is retired.
+   window before the Cloudflare Worker is deleted.
 
 ## CI
 

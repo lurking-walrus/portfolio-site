@@ -18,11 +18,10 @@ describe("AWS static deployment profile", () => {
 	});
 
 	it("matches the header policy already live on the Cloudflare Worker", async () => {
-		// infra/aws hasn't deployed yet (AWS account verification pending — see
-		// docs/setup/deployment.md), so there's no live AWS response to check
-		// against. Comparing to infra/cloudflare/worker.js's SECURITY_HEADERS,
-		// the policy actually serving production today, keeps the two profiles
-		// from drifting apart before the AWS cutover.
+		// Until the cutover, infra/cloudflare/worker.js's SECURITY_HEADERS is the
+		// policy actually serving production, and infra/aws has not been applied
+		// (see docs/setup/deployment.md). Comparing the two keeps the profiles
+		// from drifting apart before the cutover.
 		const awsConfig = await readFile("infra/aws/main.tf", "utf8");
 
 		expect(awsConfig).toContain(SECURITY_HEADERS["content-security-policy"]);
@@ -38,9 +37,12 @@ describe("AWS static deployment profile", () => {
 
 	it("rewrites only exported page routes", async () => {
 		const code = await readFile("infra/aws/rewrite.js", "utf8");
-		const context: { handler?: (event: { request: { uri: string } }) => { uri: string } } = {};
+		const context: { handler?: (event: { request: unknown }) => { uri: string } } = {};
 		vm.runInNewContext(code, context);
-		const rewrite = (uri: string) => context.handler?.({ request: { uri } }).uri;
+		const rewrite = (uri: string) =>
+			context.handler?.({
+				request: { uri, headers: { host: { value: "akaiserauer.com" } }, querystring: {} },
+			}).uri;
 
 		expect(rewrite("/")).toBe("/index.html");
 		expect(rewrite("/writing/agent-guardrails")).toBe("/writing/agent-guardrails.html");
@@ -49,6 +51,61 @@ describe("AWS static deployment profile", () => {
 		expect(rewrite("/_next/static/chunks/app.js")).toBe("/_next/static/chunks/app.js");
 		expect(rewrite("/icon")).toBe("/icon");
 		expect(rewrite("/opengraph-image")).toBe("/opengraph-image");
+	});
+
+	it("redirects every other host to the apex like the Worker did", async () => {
+		const code = await readFile("infra/aws/rewrite.js", "utf8");
+		const context: {
+			handler?: (event: { request: unknown }) => {
+				statusCode?: number;
+				uri?: string;
+				headers?: { location: { value: string } };
+			};
+		} = {};
+		vm.runInNewContext(code, context);
+		const run = (host: string, uri: string, querystring = {}) =>
+			context.handler?.({ request: { uri, headers: { host: { value: host } }, querystring } });
+
+		const redirect = run("www.akaiserauer.com", "/writing/agent-guardrails", {
+			a: { value: "1" },
+		});
+		expect(redirect?.statusCode).toBe(301);
+		expect(redirect?.headers?.location.value).toBe(
+			"https://akaiserauer.com/writing/agent-guardrails?a=1",
+		);
+		expect(run("www.akaiserauer.com", "/")?.headers?.location.value).toBe(
+			"https://akaiserauer.com/",
+		);
+		// The staging hostname stays usable for verification before DNS moves.
+		expect(run("d111111abcdef8.cloudfront.net", "/")?.uri).toBe("/index.html");
+		expect(run("akaiserauer.com", "/")?.uri).toBe("/index.html");
+	});
+
+	it("serves both domains from a DNS-validated certificate and DNS-only CNAMEs", async () => {
+		const dns = await readFile("infra/aws/dns.tf", "utf8");
+		const main = await readFile("infra/aws/main.tf", "utf8");
+
+		expect(dns).toContain("aws.us_east_1");
+		expect(dns).toContain('validation_method         = "DNS"');
+		expect(dns).toContain("proxied = false");
+		expect(dns).not.toContain("proxied = true");
+		expect(main).toContain("aws_acm_certificate_validation.site.certificate_arn");
+		expect(main).toContain("aliases             = local.aliases");
+	});
+
+	it("keeps the AWS path inert until the owner flips the variables", async () => {
+		const aws = await readFile(".github/workflows/aws-deploy.yml", "utf8");
+		const cloudflare = await readFile(".github/workflows/cloudflare-deploy.yml", "utf8");
+
+		// Push-to-main deploys only once AWS_EDGE_ENABLED is set; unset is off.
+		expect(aws).toContain("vars.AWS_EDGE_ENABLED == 'true'");
+		expect(aws).toContain("workflow_run:");
+		// The Worker keeps deploying until the DNS cutover variable is set.
+		expect(cloudflare).toContain("vars.AWS_EDGE_DNS_CUTOVER != 'true'");
+		// The Cloudflare token for DNS is a different secret from the Worker's.
+		expect(aws).toContain("secrets.CLOUDFLARE_DNS_API_TOKEN");
+		expect(aws).not.toContain("secrets.CLOUDFLARE_API_TOKEN");
+		expect(aws).not.toContain("secrets.CLOUDFLARE_ACCOUNT_ID");
 	});
 
 	it("uses OIDC and preserves cache and MIME metadata during deployment", async () => {
