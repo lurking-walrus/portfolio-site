@@ -27,7 +27,8 @@ skipping.
 
 "Once CI has gone green" depends on CI running on `main` at all. That only
 happens when the merge is not made with `GITHUB_TOKEN`, so auto-merge needs its
-own `AUTO_MERGE_TOKEN` secret. From 2026-09-13 to 2026-09-25 it had none, and
+own token (today the org automation App's installation token; until 2026-11 an
+`AUTO_MERGE_TOKEN` PAT). From 2026-09-13 to 2026-09-25 it had none, and
 nothing deployed. See
 [ADR-0022](../../docs/adr/0022-auto-merge-token-triggers-main-ci.md).
 
