@@ -18,11 +18,10 @@ jobs:
     # main and cloudflare-deploy.yml (workflow_run on CI) never deployed them.
     # See docs/adr/0022-auto-merge-token-triggers-main-ci.md.
     #
-    # This job runs as dependabot[bot], which can read only *Dependabot*
-    # secrets. AUTO_MERGE_TOKEN must therefore be stored under Settings →
-    # Secrets and variables → Dependabot, in addition to the Actions secret of
-    # the same name that auto-merge.yml uses:
-    #   gh secret set AUTO_MERGE_TOKEN --app dependabot -R kornsour/portfolio-site
+    # The reusable workflow mints an installation token of the org automation
+    # App from AUTOMATION_APP_PRIVATE_KEY (an org Dependabot secret: this job
+    # runs as dependabot[bot], which can read only Dependabot secrets) and the
+    # org variable AUTOMATION_APP_CLIENT_ID. Nothing is set per repository.
     #
     # require-token: fail instead of silently falling back to GITHUB_TOKEN. A
     # failed job only leaves the PR open for a hand merge, which does deploy.
@@ -33,5 +32,4 @@ jobs:
     with:
       require-token: true
     secrets:
-      AUTOMERGE_TOKEN: ${{ secrets.AUTO_MERGE_TOKEN }}
       AUTOMATION_APP_PRIVATE_KEY: ${{ secrets.AUTOMATION_APP_PRIVATE_KEY }}

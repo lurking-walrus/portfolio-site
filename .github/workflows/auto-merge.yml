@@ -79,13 +79,12 @@ jobs:
       # on CI never fired and the site silently stopped deploying. See
       # docs/adr/0022-auto-merge-token-triggers-main-ci.md.
       #
-      # Fail loudly when the secret is missing, never fall back to
-      # github.token: the fallback is the silent no-deploy described above.
-      # Failing just leaves the PR for a hand merge, and a hand merge does
-      # trigger CI.
-      # Prefer the org automation App's installation token (docs/GITHUB-AUTOMATION-APP.md
-      # in .github-private); fall back to the PAT until it is revoked. Both the
-      # client id and the key must be present to choose the App.
+      # The org automation App's installation token enables the merge
+      # (docs/GITHUB-AUTOMATION-APP.md in .github-private); both the client id
+      # and the key must be present. Fail loudly when it is unavailable, never
+      # fall back to github.token: the fallback is the silent no-deploy
+      # described above. Failing just leaves the PR for a hand merge, and a
+      # hand merge does trigger CI.
       - name: Choose the automation credential
         id: cred
         env:
@@ -99,7 +98,7 @@ jobs:
             echo "Credential: lurking-walrus-org-automation App installation token."
           else
             echo "use-app=false" >> "${GITHUB_OUTPUT}"
-            echo "Credential: AUTO_MERGE_TOKEN (the automation App is not configured)."
+            echo "Credential: none (the automation App is not configured)."
           fi
       # Downscoped to what `gh pr merge --auto` needs; this repository only.
       - name: Mint an App installation token
@@ -113,18 +112,18 @@ jobs:
           permission-pull-requests: write
           permission-workflows: write
 
-      - name: Require the auto-merge token
+      - name: Require the App token
         env:
-          AUTO_MERGE_TOKEN: ${{ steps.app.outputs.token || secrets.AUTO_MERGE_TOKEN }}
+          APP_TOKEN: ${{ steps.app.outputs.token }}
         run: |
-          if [ -z "${AUTO_MERGE_TOKEN:-}" ]; then
-            echo "::error::AUTO_MERGE_TOKEN is not set, so this PR was not queued for auto-merge. Merge it by hand, or add the secret (see docs/adr/0022-auto-merge-token-triggers-main-ci.md)." >&2
+          if [ -z "${APP_TOKEN:-}" ]; then
+            echo "::error::The automation App token is unavailable (org variable AUTOMATION_APP_CLIENT_ID or secret AUTOMATION_APP_PRIVATE_KEY missing), so this PR was not queued for auto-merge. Merge it by hand (see docs/adr/0022-auto-merge-token-triggers-main-ci.md)." >&2
             exit 1
           fi
 
       - name: Enable auto-merge
         env:
-          GH_TOKEN: ${{ steps.app.outputs.token || secrets.AUTO_MERGE_TOKEN }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
           # Passed through env, not interpolated into `run:`, so no event
           # field is ever spliced into the shell command.
           PR_URL: ${{ github.event.pull_request.html_url }}
