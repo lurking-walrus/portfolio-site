@@ -87,3 +87,7 @@ until the owner follows the cutover steps in the deployment doc and sets the
 See [`docs/setup/deployment.md`](./docs/setup/deployment.md) and
 [ADR-0018](./docs/adr/0018-portable-static-export.md) for the full picture,
 including the cutover order.
+
+## License
+
+The code is licensed under the [MIT License](LICENSE). The writing and images on the site are all rights reserved.
