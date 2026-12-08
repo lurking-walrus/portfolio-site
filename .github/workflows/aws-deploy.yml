@@ -52,6 +52,27 @@ jobs:
       MODE: ${{ github.event_name == 'workflow_run' && 'apply' || inputs.mode }}
 
     steps:
+      - name: Require DNS credentials
+        env:
+          CLOUDFLARE_DNS_API_TOKEN: ${{ secrets.CLOUDFLARE_DNS_API_TOKEN }}
+          CLOUDFLARE_ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID }}
+          CLOUDFLARE_LEGACY_ZONE_ID: ${{ vars.CLOUDFLARE_LEGACY_ZONE_ID }}
+        # First, before checkout or the AWS role. Fail loudly, like
+        # cloudflare-deploy.yml: a silent no-op here would leave a green run
+        # and an unchanged site.
+        run: |
+          if [ -z "${CLOUDFLARE_DNS_API_TOKEN:-}" ]; then
+            echo "::error::CLOUDFLARE_DNS_API_TOKEN is not set. Create the DNS-edit-only org secret (docs/setup/deployment.md, step 1) and grant this repository access." >&2
+            exit 1
+          fi
+          if [ -z "${CLOUDFLARE_ZONE_ID:-}" ]; then
+            echo "::error::CLOUDFLARE_ZONE_ID is not set. Add the akaiserauer.com zone id as an Actions variable." >&2
+            exit 1
+          fi
+          if [ -z "${CLOUDFLARE_LEGACY_ZONE_ID:-}" ]; then
+            echo "::error::CLOUDFLARE_LEGACY_ZONE_ID is not set. Add the andrewkaiserauer.com zone id as an Actions variable." >&2
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           # Deploy the exact commit CI passed on, not whatever main's tip is by
@@ -78,26 +99,6 @@ jobs:
         run: |
           account_id="$(aws sts get-caller-identity --query Account --output text)"
           test "$account_id" = "410536315347"
-      - name: Require DNS credentials
-        env:
-          CLOUDFLARE_DNS_API_TOKEN: ${{ secrets.CLOUDFLARE_DNS_API_TOKEN }}
-          CLOUDFLARE_ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID }}
-          CLOUDFLARE_LEGACY_ZONE_ID: ${{ vars.CLOUDFLARE_LEGACY_ZONE_ID }}
-        # Fail loudly, like cloudflare-deploy.yml: a silent no-op here would
-        # leave a green run and an unchanged site.
-        run: |
-          if [ -z "${CLOUDFLARE_DNS_API_TOKEN:-}" ]; then
-            echo "::error::CLOUDFLARE_DNS_API_TOKEN is not set. Create the DNS-edit-only org secret (docs/setup/deployment.md, step 1) and grant this repository access." >&2
-            exit 1
-          fi
-          if [ -z "${CLOUDFLARE_ZONE_ID:-}" ]; then
-            echo "::error::CLOUDFLARE_ZONE_ID is not set. Add the akaiserauer.com zone id as an Actions variable." >&2
-            exit 1
-          fi
-          if [ -z "${CLOUDFLARE_LEGACY_ZONE_ID:-}" ]; then
-            echo "::error::CLOUDFLARE_LEGACY_ZONE_ID is not set. Add the andrewkaiserauer.com zone id as an Actions variable." >&2
-            exit 1
-          fi
       - name: Initialize OpenTofu
         working-directory: infra/aws
         run: tofu init -input=false
