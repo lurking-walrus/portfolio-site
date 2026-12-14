@@ -28,7 +28,7 @@ jobs:
     #
     # No `secrets: inherit` — it would hand the called workflow every secret in
     # this repo. Pass the one it needs by name.
-    uses: lurking-walrus/gh-automation/.github/workflows/dependabot-auto-merge.yml@8b816404e41a5446d57b8d099cc41a5d417df4ec # main 2026-11-30 (event-driven wait, gh-automation#35)
+    uses: lurking-walrus/gh-automation/.github/workflows/dependabot-auto-merge.yml@99b141dab8aa1484de12773310de5a357df77a9c # main 2026-11-30 (event-driven wait, gh-automation#35)
     with:
       require-token: true
     secrets:
