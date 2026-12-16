@@ -9,6 +9,13 @@ actions, and the legal pages **removed** (see
 [ADR-0017](./docs/adr/0017-static-portfolio-strip-down.md)). Do not reintroduce
 a database, auth, a CMS, or a second styling system.
 
+## Hosting direction (org standard)
+
+- **Cloudflare is DNS and domain registration only** (owner decision 2026-11-29, reconfirmed 2026-12-16; lurking-walrus/gh-automation-private `standards/engineering.md` ("Hosting, delivery and object storage")). Delivery goes through CloudFront in `infra/aws/`.
+- The Cloudflare Worker in `infra/cloudflare/` is legacy. It serves until this app cuts over (the cut-over in `docs/setup/deployment.md`) and is deleted after the cut-over is verified. Do not extend it.
+- Do not add Worker-capable Cloudflare keys (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`) to this repository to keep the Worker deploying. If the Worker path is what blocks a deploy, the fix is the cut-over, not a new key.
+- DNS records are written by automation with the org secret `CLOUDFLARE_DNS_API_TOKEN` (Zone Read + DNS Edit only), as DNS-only CNAMEs to CloudFront. Never create a repo or environment secret with that name; it would shadow the org one.
+
 ## Tech Stack
 
 - **Framework**: Next.js 16 (App Router, Turbopack) · **Language**: TypeScript (strict)
