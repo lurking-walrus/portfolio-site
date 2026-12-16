@@ -1,5 +1,8 @@
 # Cloudflare edge Worker — `portfolio-site`
 
+> **Legacy, do not extend.** Cloudflare is DNS and domain registration only (owner decision 2026-11-29, reconfirmed 2026-12-16; lurking-walrus/gh-automation-private `standards/engineering.md` ("Hosting, delivery and object storage")). CloudFront has worked in account 410536315347 since 2026-09-03, so the "AWS can't create CloudFront" reason below no longer holds. This Worker serves until the app cuts over to CloudFront (the cut-over in `docs/setup/deployment.md`) and is deleted after the cut-over is verified. Don't add routes, bindings or features here, and don't add Worker-capable Cloudflare keys (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`) to a repository to keep it deploying: if this Worker is what blocks a deploy, cut the app over instead.
+
+
 > **Being retired.** The owner is moving hosting to AWS (S3 + CloudFront in
 > `infra/aws`, Cloudflare for DNS only). Until the cutover in
 > [`docs/setup/deployment.md`](../../docs/setup/deployment.md) this Worker is
