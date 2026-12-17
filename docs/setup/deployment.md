@@ -62,7 +62,7 @@ What the stack holds:
    then enable versioning, AES-256 default encryption and the public-access
    block on it.
 3. **Deploy role.** `portfolio-site-github-deploy` does not exist. Create it in
-   Lurking-Walrus/.github-private (`infra/aws-app-roles/portfolio-site/`) with
+   Lurking-Walrus/gh-automation-private (`infra/aws-app-roles/portfolio-site/`) with
    the settings in the PR that introduced this stack. The workflow names the
    role directly, so no variable is needed.
 4. **Plan, then apply** with **AWS static deploy** (`workflow_dispatch`, `main`).

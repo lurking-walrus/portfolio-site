@@ -14,7 +14,7 @@ reviews are required, and the same account writes and merges every PR.
 So once CI is green, the merge click adds no review. It only adds a wait, and
 work handed to agents sits open until someone checks. The Lurking-Walrus repos
 fixed this on 2026-09-05: green CI is the merge gate. They call a shared
-`auto-merge-reusable.yml` in `Lurking-Walrus/.github-private`.
+`auto-merge-reusable.yml` in `Lurking-Walrus/gh-automation-private`.
 
 This repo can't call it. The repo is public and owned by `kornsour`, and that
 workflow is private in another owner's repository. `kornsour/gh-automation`

@@ -11,7 +11,7 @@ name: Auto-merge
 # docs/adr/0021-auto-merge-pull-requests.md.
 #
 # INLINED, NOT REUSABLE: the Lurking-Walrus repos call
-# Lurking-Walrus/.github-private's auto-merge-reusable.yml. This repository is
+# Lurking-Walrus/gh-automation-private's auto-merge-reusable.yml. This repository is
 # public and owned by `kornsour`, so it cannot call a private workflow in
 # another owner's repository, and lurking-walrus/gh-automation has no generic
 # auto-merge workflow (only dependabot-auto-merge.yml). The job below is that
@@ -80,7 +80,7 @@ jobs:
       # docs/adr/0022-auto-merge-token-triggers-main-ci.md.
       #
       # The org automation App's installation token enables the merge
-      # (docs/GITHUB-AUTOMATION-APP.md in .github-private); both the client id
+      # (docs/GITHUB-AUTOMATION-APP.md in gh-automation-private); both the client id
       # and the key must be present. Fail loudly when it is unavailable, never
       # fall back to github.token: the fallback is the silent no-deploy
       # described above. Failing just leaves the PR for a hand merge, and a
