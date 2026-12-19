@@ -1,0 +1,52 @@
+name: Deploy guards
+
+# A deploy runs with nobody watching the log as it scrolls, and this
+# repository is public, so its Actions logs are too (lurking-walrus/infra#31).
+# This check stops a pull request that would let a deploy step print a secret
+# into that log. It is cheap, runs on every pull request with no path filter,
+# and reruns when a label is added or removed.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Every merge deploys with nobody watching (lurking-walrus/infra#31), so a
+  # secret printed by a deploy step lands in a log nobody reviews first.
+  deploy-log-secrets:
+    name: Deploy logs print no secrets
+    runs-on: ${{ fromJSON(vars.USE_SELF_HOSTED_RUNNER != 'false' && github.event.repository.private && '["self-hosted","Linux"]' || '["ubuntu-latest"]') }}
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Check scripts and workflows for calls that print secrets
+        run: bash scripts/check-deploy-logs.sh
+
+      - name: Test the deploy log guard
+        run: bash scripts/guard-deploy-log.test.sh scripts/guard-deploy-log.sh
+
+      # Fail a workflow whose AWS deploy step does not run through
+      # scripts/guard-deploy-log.sh: tofu plan or apply, the S3 uploads (sync
+      # and cp) and the CloudFront invalidation.
+      - name: Run every AWS deploy step through the log guard
+        run: |
+          set -euo pipefail
+          hits="$(grep -nE 'tofu[[:space:]]+(plan|apply)([[:space:]]|$)|aws[[:space:]]+s3[[:space:]]+(sync|cp)([[:space:]]|$)|aws[[:space:]]+cloudfront[[:space:]]+create-invalidation' .github/workflows/*.yml .github/workflows/*.yaml 2>/dev/null | grep -v 'guard-deploy-log\.sh' | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' || true)"
+          if [ -z "$hits" ]; then
+            echo "Every AWS deploy step runs through scripts/guard-deploy-log.sh."
+            exit 0
+          fi
+          while IFS=: read -r file line _; do
+            echo "::error file=${file},line=${line},title=Deploy step without the log guard::Run this step as ./scripts/guard-deploy-log.sh <command>, so output that carries a secret is withheld and fails the deploy."
+          done <<<"$hits"
+          exit 1

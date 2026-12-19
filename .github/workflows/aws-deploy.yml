@@ -99,6 +99,12 @@ jobs:
         run: |
           account_id="$(aws sts get-caller-identity --query Account --output text)"
           test "$account_id" = "410536315347"
+      # Each step that plans or changes AWS runs through
+      # scripts/guard-deploy-log.sh, which withholds and fails on output
+      # carrying a Lambda environment, a secret value or a private key. This
+      # repository is public, so its Actions logs are too
+      # (lurking-walrus/infra#31). Checked on every pull request by
+      # deploy-guards.yml.
       - name: Initialize OpenTofu
         working-directory: infra/aws
         run: tofu init -input=false
@@ -113,11 +119,11 @@ jobs:
           # The apex/www CNAMEs are created only after the Worker's custom
           # domains are removed; until then Cloudflare would refuse them.
           TF_VAR_create_dns_records: ${{ vars.AWS_EDGE_DNS_CUTOVER == 'true' }}
-        run: tofu plan -input=false -out=portfolio.tfplan
+        run: ../../scripts/guard-deploy-log.sh tofu plan -input=false -out=portfolio.tfplan
       - name: Apply infrastructure
         if: env.MODE == 'apply'
         working-directory: infra/aws
-        run: tofu apply -input=false -auto-approve portfolio.tfplan
+        run: ../../scripts/guard-deploy-log.sh tofu apply -input=false -auto-approve portfolio.tfplan
       - name: Read deployment outputs
         if: env.MODE == 'apply'
         id: aws
@@ -130,7 +136,7 @@ jobs:
       - name: Upload short-lived site objects
         if: env.MODE == 'apply'
         run: |
-          aws s3 sync out "s3://${{ steps.aws.outputs.bucket }}" \
+          ./scripts/guard-deploy-log.sh aws s3 sync out "s3://${{ steps.aws.outputs.bucket }}" \
             --delete \
             --cache-control "public,max-age=300,must-revalidate" \
             --exclude "_next/static/*" \
@@ -139,22 +145,22 @@ jobs:
       - name: Upload immutable Next.js assets
         if: env.MODE == 'apply'
         run: |
-          aws s3 sync out/_next/static "s3://${{ steps.aws.outputs.bucket }}/_next/static" \
+          ./scripts/guard-deploy-log.sh aws s3 sync out/_next/static "s3://${{ steps.aws.outputs.bucket }}/_next/static" \
             --delete \
             --cache-control "public,max-age=31536000,immutable"
       - name: Upload metadata images with explicit MIME types
         if: env.MODE == 'apply'
         run: |
-          aws s3 cp out/icon "s3://${{ steps.aws.outputs.bucket }}/icon" \
+          ./scripts/guard-deploy-log.sh aws s3 cp out/icon "s3://${{ steps.aws.outputs.bucket }}/icon" \
             --content-type image/png \
             --cache-control "public,max-age=86400"
-          aws s3 cp out/opengraph-image "s3://${{ steps.aws.outputs.bucket }}/opengraph-image" \
+          ./scripts/guard-deploy-log.sh aws s3 cp out/opengraph-image "s3://${{ steps.aws.outputs.bucket }}/opengraph-image" \
             --content-type image/png \
             --cache-control "public,max-age=86400"
       - name: Invalidate and wait for CloudFront
         if: env.MODE == 'apply'
         run: |
-          aws cloudfront create-invalidation \
+          ./scripts/guard-deploy-log.sh aws cloudfront create-invalidation \
             --distribution-id "${{ steps.aws.outputs.distribution_id }}" \
             --paths "/*"
           aws cloudfront wait distribution-deployed \
