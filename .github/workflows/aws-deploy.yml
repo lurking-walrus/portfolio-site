@@ -94,11 +94,14 @@ jobs:
         with:
           aws-region: us-west-2
           role-session-name: portfolio-site-${{ github.run_id }}
-          role-to-assume: arn:aws:iam::410536315347:role/portfolio-site-github-deploy
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          mask-aws-account-id: true
       - name: Verify deployment identity
+        env:
+          AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
         run: |
           account_id="$(aws sts get-caller-identity --query Account --output text)"
-          test "$account_id" = "410536315347"
+          test -n "$AWS_ACCOUNT_ID" && test "$account_id" = "$AWS_ACCOUNT_ID"
       # Each step that plans or changes AWS runs through
       # scripts/guard-deploy-log.sh, which withholds and fails on output
       # carrying a Lambda environment, a secret value or a private key. This
@@ -107,13 +110,16 @@ jobs:
       # deploy-guards.yml.
       - name: Initialize OpenTofu
         working-directory: infra/aws
-        run: tofu init -input=false
+        env:
+          AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
+        run: tofu init -input=false -backend-config="bucket=portfolio-site-tofu-state-${AWS_ACCOUNT_ID}"
       - name: Plan infrastructure
         working-directory: infra/aws
         env:
           # Only the DNS-edit token reaches the provider. The Worker-capable
           # CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are not used here.
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DNS_API_TOKEN }}
+          TF_VAR_account_id: ${{ secrets.AWS_ACCOUNT_ID }}
           TF_VAR_cloudflare_zone_id: ${{ vars.CLOUDFLARE_ZONE_ID }}
           TF_VAR_cloudflare_legacy_zone_id: ${{ vars.CLOUDFLARE_LEGACY_ZONE_ID }}
           # The apex/www CNAMEs are created only after the Worker's custom

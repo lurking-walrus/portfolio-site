@@ -10,14 +10,14 @@
 The owner is standardizing on AWS for hosting, delivery and storage, with
 Cloudflare kept for DNS and registration. The Cloudflare Worker `portfolio-edge`
 was a stand-in for CloudFront while AWS refused to create distributions. That
-gate has cleared in the Lurking Walrus account (410536315347, since
+gate has cleared in the Lurking Walrus account (since
 2026-09-03). `infra/aws` was planned once (2026-08-15, against the now-empty
 Applications account) and never applied.
 
 ## Decision
 
 Serve both hostnames from the existing S3 + CloudFront + OAC profile in
-410536315347: an ACM certificate in us-east-1 validated through Cloudflare DNS,
+that account: an ACM certificate in us-east-1 validated through Cloudflare DNS,
 DNS-only CNAMEs for the apex and www, and the Worker's redirect and header
 behaviour moved into a CloudFront Function and a response-headers policy. The
 deploy runs after CI on `main`, like the Worker workflow, but only once the

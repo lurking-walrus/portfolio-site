@@ -22,6 +22,12 @@ Quick pointers for any coding agent (Claude Code, Codex, Cursor, …):
 - **`docs/archive/`** holds superseded/historical docs and records only. Treat
   it as historical context, never as current state or guidance for new work.
 
+## AWS access
+
+Never ask the owner to sign in to AWS, and never use a stored access key. Reach AWS through GitHub Actions with OIDC. In lurking-walrus repositories, follow the org's [Agent AWS access](https://github.com/lurking-walrus/gh-automation-private/blob/main/docs/AGENT-AWS-ACCESS.md) guide (org members only).
+
+This repository is public, and so are its Actions logs. Never commit or print an account ID, role ARN, key or token: keep them in repository secrets.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 # This is NOT the Next.js you know

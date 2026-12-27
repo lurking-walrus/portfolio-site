@@ -1,14 +1,15 @@
 terraform {
   required_version = ">= 1.9.0"
 
-  # State lives in a small bucket in the Lurking Walrus account (410536315347).
+  # State lives in a small bucket in the Lurking Walrus account.
   # Its name starts with `portfolio-site-` on purpose: that is the prefix the
   # `portfolio-site-github-deploy` role is allowed to touch, so CI can read and
   # lock this state without any permission outside the app's own prefix. The
   # bucket is created once by the owner (docs/setup/deployment.md, step 2);
   # OpenTofu does not manage its own state bucket.
   backend "s3" {
-    bucket       = "portfolio-site-tofu-state-410536315347"
+    # `bucket` is passed by aws-deploy.yml (-backend-config): its name ends in the
+    # account id, which stays out of this public repository.
     key          = "static/portfolio-site.tfstate"
     region       = "us-west-2"
     encrypt      = true
@@ -28,7 +29,7 @@ terraform {
 }
 
 locals {
-  account_id = "410536315347"
+  account_id = var.account_id
 
   default_tags = {
     # `Application` is the tag the deploy role's CloudFront statements key on

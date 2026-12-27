@@ -26,7 +26,7 @@ and sets `image/png` on the two extensionless metadata images. See
 
 ## Next: AWS S3/CloudFront (`infra/aws`)
 
-Target: Lurking Walrus account `410536315347` (CloudFront works there since
+Target: Lurking Walrus account (CloudFront works there since
 2026-09-03). The stack was **never applied**: its only run (2026-08-15) was a
 plan, against the old Applications account, which is now empty. Cloudflare
 keeps DNS and registration only.
@@ -35,7 +35,7 @@ What the stack holds:
 
 | Piece | Resource |
 | --- | --- |
-| Private bucket `portfolio-site-410536315347`, no public access, CloudFront-only via OAC | `main.tf` |
+| Private bucket `portfolio-site-<AWS_ACCOUNT_ID>`, no public access, CloudFront-only via OAC | `main.tf` |
 | Distribution, aliases `akaiserauer.com`, `www.akaiserauer.com`, `andrewkaiserauer.com`, `www.andrewkaiserauer.com` | `main.tf` |
 | Security headers (same set as the Worker) | response-headers policy in `main.tf` |
 | Clean URLs; www and andrewkaiserauer.com -> apex 301 | viewer-request function `rewrite.js` |
@@ -57,14 +57,15 @@ What the stack holds:
    `akaiserauer.com` zone only (no Workers, no account permissions). Store it as
    the org secret `CLOUDFLARE_DNS_API_TOKEN`, shared with this repository. Add
    the zone ids as repository variables `CLOUDFLARE_ZONE_ID` (akaiserauer.com) and `CLOUDFLARE_LEGACY_ZONE_ID` (andrewkaiserauer.com). The org DNS token covers both zones.
-2. **State bucket.** Once, with `management-admin`:
-   `aws s3api create-bucket --bucket portfolio-site-tofu-state-410536315347 --region us-west-2 --create-bucket-configuration LocationConstraint=us-west-2`,
+2. **State bucket.** Once, by the owner:
+   `aws s3api create-bucket --bucket portfolio-site-tofu-state-<AWS_ACCOUNT_ID> --region us-west-2 --create-bucket-configuration LocationConstraint=us-west-2`,
    then enable versioning, AES-256 default encryption and the public-access
    block on it.
 3. **Deploy role.** `portfolio-site-github-deploy` does not exist. Create it in
    Lurking-Walrus/gh-automation-private (`infra/aws-app-roles/portfolio-site/`) with
-   the settings in the PR that introduced this stack. The workflow names the
-   role directly, so no variable is needed.
+   the settings in the PR that introduced this stack. Its ARN is
+   the repository secret `AWS_DEPLOY_ROLE_ARN`, and the account id is
+   `AWS_ACCOUNT_ID`; both stay out of this public repository.
 4. **Plan, then apply** with **AWS static deploy** (`workflow_dispatch`, `main`).
    The first apply creates the bucket, certificate (and its validation CNAMEs),
    distribution, then uploads `out/`.
