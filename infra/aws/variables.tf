@@ -1,3 +1,13 @@
+variable "account_id" {
+  description = "AWS account this stack may touch. Set from the AWS_ACCOUNT_ID repository secret, never committed: this repository is public."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[0-9]{12}$", var.account_id))
+    error_message = "account_id must be a 12-digit AWS account id."
+  }
+}
+
 variable "domain_name" {
   description = "Canonical production host. www.<domain_name> is served too and 301s here."
   type        = string

@@ -190,3 +190,9 @@ don't edit). Deployment (Cloudflare Worker today, AWS S3/CloudFront cutover pend
 owner) for akaiserauer.com: `docs/setup/deployment.md`.
 `docs/archive/` holds superseded/historical docs and records only — never
 treat its contents as current or use them to inform new work.
+
+## AWS access
+
+Never ask the owner to sign in to AWS, and never use a stored access key. Reach AWS through GitHub Actions with OIDC. In lurking-walrus repositories, follow the org's [Agent AWS access](https://github.com/lurking-walrus/gh-automation-private/blob/main/docs/AGENT-AWS-ACCESS.md) guide (org members only).
+
+This repository is public, and so are its Actions logs. Never commit or print an account ID, role ARN, key or token: keep them in repository secrets.
