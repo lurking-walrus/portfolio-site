@@ -124,7 +124,9 @@ describe("AWS static deployment profile", () => {
 
 		expect(workflow).toContain("environment: aws-production");
 		expect(workflow).toContain("id-token: write");
-		expect(workflow).toContain("portfolio-site-github-deploy");
+		// Public repository: the role ARN and account id stay in secrets.
+		expect(workflow).toContain("role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}");
+		expect(workflow).not.toMatch(/\b\d{12}\b/);
 		expect(workflow).toContain("S3_ORIGIN:");
 		expect(workflow).toContain("--delete");
 		expect(workflow).toContain("public,max-age=31536000,immutable");
