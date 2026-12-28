@@ -2,7 +2,7 @@
 #
 # CI guard: fails if pnpm-lock.yaml contains duplicate mapping keys — a
 # recurring Dependabot corruption, documented in docs/LOCAL-VERIFICATION.md.
-# CI on pnpm 10 tolerates duplicate YAML keys, so `pnpm install --frozen-lockfile`
+# pnpm 10 tolerated duplicate YAML keys, so `pnpm install --frozen-lockfile`
 # passes while Dependabot's stricter parser (and pnpm 11) reject the file and
 # turn main red. This check closes that gap so it can gate every PR — especially
 # auto-merged Dependabot ones, where no human is watching.
@@ -49,7 +49,8 @@ def construct_mapping(self, node, deep=False):
 DupChecker.construct_mapping = construct_mapping
 
 with open(sys.argv[1]) as f:
-    yaml.load(f, Loader=DupChecker)
+    # pnpm 11+ writes two YAML documents; load every one of them.
+    list(yaml.load_all(f, Loader=DupChecker))
 print(f"✓ {sys.argv[1]}: no duplicate keys")
 PY
 	exit 0

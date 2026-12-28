@@ -5,7 +5,7 @@ From a fresh clone to the site running locally in under a minute.
 ## Prerequisites
 
 - Node ≥ 24 and pnpm (`corepack enable` so the pinned pnpm is used —
-  [ADR-0002](../adr/0002-package-manager-pnpm-pinned.md))
+  [ADR-0024](../adr/0024-pnpm-12.md))
 
 That's it — no database, no env vars, no external services.
 
