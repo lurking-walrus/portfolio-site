@@ -30,7 +30,7 @@ Each record uses a short [MADR](https://adr.github.io/madr/)-style template:
 | ADR | Title | Status |
 |-----|-------|--------|
 | [0001](./0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
-| [0002](./0002-package-manager-pnpm-pinned.md) | Pin the package manager (pnpm 10.x via `packageManager`) | Accepted |
+| [0002](./0002-package-manager-pnpm-pinned.md) | Pin the package manager (pnpm 10.x via `packageManager`) | Superseded by ADR-0024 |
 | [0003](./0003-node-version-pinning.md) | Pin Node.js 24 LTS via `.nvmrc` and `engines` | Accepted |
 | [0004](./0004-biome-for-lint-and-format.md) | Use Biome for linting and formatting | Accepted |
 | 0005 | Use Drizzle ORM with Neon serverless Postgres | Removed by [ADR-0017](./0017-static-portfolio-strip-down.md) |
@@ -52,3 +52,4 @@ Each record uses a short [MADR](https://adr.github.io/madr/)-style template:
 | [0021](./0021-auto-merge-pull-requests.md) | Auto-merge pull requests once required checks pass | Proposed; token amended by [ADR-0022](./0022-auto-merge-token-triggers-main-ci.md) |
 | [0022](./0022-auto-merge-token-triggers-main-ci.md) | Auto-merge with a token whose pushes trigger CI | Proposed; amends 0021 |
 | [0023](./0023-serve-from-cloudfront.md) | Serve akaiserauer.com from S3 + CloudFront | Proposed; supersedes the hosting half of [ADR-0018](./0018-portable-static-export.md) |
+| [0024](./0024-pnpm-12.md) | Pin pnpm 12 via `packageManager` | Accepted |
