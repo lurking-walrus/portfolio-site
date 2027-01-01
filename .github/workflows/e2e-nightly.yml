@@ -1,0 +1,20 @@
+name: E2E (nightly)
+
+# The Playwright suite against the static export, once a night and on demand.
+# Never a merge gate (docs/adr/0025-nightly-e2e.md).
+
+on:
+  schedule:
+    - cron: "7 11 * * *"
+  workflow_dispatch:
+  # TEMPORARY: proves the run on this pull request; removed before review.
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e: # keep this id: the check is "e2e / End-to-end tests"
+    uses: lurking-walrus/gh-automation/.github/workflows/e2e-nightly.yml@b43d004a44f5c699d4c6c1720b8bcc6ad237f126 # feat/e2e-nightly
+    with:
+      database: false

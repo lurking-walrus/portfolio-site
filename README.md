@@ -62,7 +62,7 @@ exactly once.
 pnpm check:fix    # Biome lint + format
 pnpm test         # Vitest (content-integrity tests)
 pnpm resume       # regenerate the resume PDFs from src/content/career.ts
-pnpm e2e          # Playwright smoke test (local only; set E2E_PORT if 3000 is busy)
+pnpm e2e          # Playwright smoke test (also runs nightly; set E2E_PORT if 3000 is busy)
 pnpm build        # portable static export → out/
 ```
 

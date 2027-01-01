@@ -21,7 +21,11 @@ export default defineConfig({
 		},
 	],
 	webServer: {
-		command: `pnpm dev --port ${port}`,
+		// E2E_SERVER=start (the nightly run) tests the exported site from `pnpm build`.
+		command:
+			process.env.E2E_SERVER === "start"
+				? `node e2e/static-server.mjs ${port}`
+				: `pnpm dev --port ${port}`,
 		url: baseURL,
 		reuseExistingServer: !process.env.CI,
 	},
