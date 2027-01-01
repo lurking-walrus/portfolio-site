@@ -5,12 +5,12 @@ import { env } from "@/env";
 import "./globals.css";
 
 const geistSans = Geist({
-	variable: "--font-geist-sans",
+	variable: "--font-app-sans",
 	subsets: ["latin"],
 });
 
 const geistMono = Geist_Mono({
-	variable: "--font-geist-mono",
+	variable: "--font-app-mono",
 	subsets: ["latin"],
 });
 

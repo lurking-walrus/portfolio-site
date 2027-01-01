@@ -1,17 +1,23 @@
 @import "tailwindcss";
+/* The `spartan` theme's tokens, from the design system. Only the token values:
+   this site styles itself with Tailwind classes, not the package's components. */
+@import "@kornorg/design-system/tokens/spartan.hex.css";
 
 /* Class-based dark mode: the inline script in layout.tsx sets `.dark` on <html>
    before paint (defaults to dark; a stored toggle choice overrides it). */
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-	--font-sans: var(--font-geist-sans);
-	--font-mono: var(--font-geist-mono);
+	/* next/font's own variables: the token file also names `--font-geist-*`. */
+	--font-sans: var(--font-app-sans);
+	--font-mono: var(--font-app-mono);
+	/* The accent is the theme's primary. */
+	--color-spartan-600: var(--primary);
 }
 
 /* Brand accent: "Spartan" green, anchored on the official Michigan State green
-   (#18453B) at the 700 shade, with a full tint/shade ramp tuned for AA contrast
-   in both light and dark mode. This is the single accent used across the site. */
+   (#18453B) at the 700 shade. `spartan-600` comes from the theme above. The theme
+   defines no other shades, so the rest of the ramp stays here. */
 @theme {
 	--color-spartan-50: #eef6f2;
 	--color-spartan-100: #d6ebe3;
@@ -19,7 +25,6 @@
 	--color-spartan-300: #78bca5;
 	--color-spartan-400: #4aa084;
 	--color-spartan-500: #2f8067;
-	--color-spartan-600: #1a5c49;
 	--color-spartan-700: #18453b;
 	--color-spartan-800: #143a32;
 	--color-spartan-900: #0f2e28;
@@ -31,6 +36,9 @@
 }
 .dark {
 	color-scheme: dark;
+	/* Kept from before: the site paints the same accent in both modes, where the
+	   theme's dark primary is the lighter #2f8067. */
+	--primary: #1a5c49;
 }
 
 html {

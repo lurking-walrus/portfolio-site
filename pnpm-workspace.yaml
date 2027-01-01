@@ -6,6 +6,10 @@ allowBuilds:
   sharp: false
   unrs-resolver: false
 
+# Our own package, used the day it was published.
+minimumReleaseAgeExclude:
+  - '@kornorg/design-system@0.22.3'
+
 # pnpm 11+ reads overrides only from this file, no longer from package.json.
 overrides:
   esbuild: 0.28.1
