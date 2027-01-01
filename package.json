@@ -26,6 +26,7 @@
 		"e2e:ui": "playwright test --ui"
 	},
 	"dependencies": {
+		"@kornorg/design-system": "0.22.3",
 		"@t3-oss/env-nextjs": "^0.13.11",
 		"next": "16.5.3",
 		"react": "19.3.1",

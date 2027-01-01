@@ -7,6 +7,9 @@ allowBuilds:
   unrs-resolver: false
 
 # pnpm 11+ reads overrides only from this file, no longer from package.json.
+minimumReleaseAgeExclude:
+  - '@kornorg/design-system@0.22.3'
+
 overrides:
   esbuild: 0.28.1
   postcss: 8.5.26
