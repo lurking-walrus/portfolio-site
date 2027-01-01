@@ -32,3 +32,9 @@ jobs:
       - uses: lurking-walrus/gh-automation/actions/deploy-guards@cd95c3da321e2d7b0832a4c3b75cf99e5c585898 # fix deploy-log Lambda forms, gh-automation#66
         with:
           extra-deploy-pattern: 'tofu[[:space:]]+(plan|apply)([[:space:]]|$)|aws[[:space:]]+s3[[:space:]]+(sync|cp)([[:space:]]|$)|aws[[:space:]]+cloudfront[[:space:]]+create-invalidation'
+      # Keep this last: it checks the repository out again, with full history.
+      - name: Gitleaks (full history)
+        if: ${{ !cancelled() }}
+        uses: lurking-walrus/gh-automation/actions/secret-scan@cd95c3da321e2d7b0832a4c3b75cf99e5c585898 # main 2026-12-29
+        with:
+          all-branches: "false"
