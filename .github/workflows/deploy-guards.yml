@@ -24,29 +24,11 @@ jobs:
     runs-on: ${{ fromJSON(vars.USE_SELF_HOSTED_RUNNER != 'false' && github.event.repository.private && '["self-hosted","Linux"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 10
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # The checks and the log guard live in gh-automation; this job keeps its
+      # name, so the check does too.
+      # The pattern is this repository's own list of deploy commands, added to
+      # the shared one (tofu plan and apply, the S3 uploads, the CloudFront
+      # invalidation): a new deploy command goes here.
+      - uses: lurking-walrus/gh-automation/actions/deploy-guards@cd95c3da321e2d7b0832a4c3b75cf99e5c585898 # fix deploy-log Lambda forms, gh-automation#66
         with:
-          persist-credentials: false
-
-      - name: Check scripts and workflows for calls that print secrets
-        run: bash scripts/check-deploy-logs.sh
-
-      - name: Test the deploy log guard
-        run: bash scripts/guard-deploy-log.test.sh scripts/guard-deploy-log.sh
-
-      # Fail a workflow whose AWS deploy step does not run through
-      # scripts/guard-deploy-log.sh: tofu plan or apply, the S3 uploads (sync
-      # and cp) and the CloudFront invalidation.
-      - name: Run every AWS deploy step through the log guard
-        run: |
-          set -euo pipefail
-          hits="$(grep -nE 'tofu[[:space:]]+(plan|apply)([[:space:]]|$)|aws[[:space:]]+s3[[:space:]]+(sync|cp)([[:space:]]|$)|aws[[:space:]]+cloudfront[[:space:]]+create-invalidation' .github/workflows/*.yml .github/workflows/*.yaml 2>/dev/null | grep -v 'guard-deploy-log\.sh' | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' || true)"
-          if [ -z "$hits" ]; then
-            echo "Every AWS deploy step runs through scripts/guard-deploy-log.sh."
-            exit 0
-          fi
-          while IFS=: read -r file line _; do
-            echo "::error file=${file},line=${line},title=Deploy step without the log guard::Run this step as ./scripts/guard-deploy-log.sh <command>, so output that carries a secret is withheld and fails the deploy."
-          done <<<"$hits"
-          exit 1
+          extra-deploy-pattern: 'tofu[[:space:]]+(plan|apply)([[:space:]]|$)|aws[[:space:]]+s3[[:space:]]+(sync|cp)([[:space:]]|$)|aws[[:space:]]+cloudfront[[:space:]]+create-invalidation'
