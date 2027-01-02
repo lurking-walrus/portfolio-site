@@ -13,6 +13,6 @@ permissions:
 
 jobs:
   e2e: # keep this id: the check is "e2e / End-to-end tests"
-    uses: lurking-walrus/gh-automation/.github/workflows/e2e-nightly.yml@b43d004a44f5c699d4c6c1720b8bcc6ad237f126 # feat/e2e-nightly
+    uses: lurking-walrus/gh-automation/.github/workflows/e2e-nightly.yml@b0f728fd898e3be43ae54a73517f1ac3d28709dc # main 2027-01-01
     with:
       database: false
