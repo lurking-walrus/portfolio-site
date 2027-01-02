@@ -53,3 +53,4 @@ Each record uses a short [MADR](https://adr.github.io/madr/)-style template:
 | [0022](./0022-auto-merge-token-triggers-main-ci.md) | Auto-merge with a token whose pushes trigger CI | Proposed; amends 0021 |
 | [0023](./0023-serve-from-cloudfront.md) | Serve akaiserauer.com from S3 + CloudFront | Proposed; supersedes the hosting half of [ADR-0018](./0018-portable-static-export.md) |
 | [0024](./0024-pnpm-12.md) | Pin pnpm 12 via `packageManager` | Accepted |
+| [0025](./0025-nightly-e2e.md) | Run Playwright E2E nightly, not on every pull request | Proposed; amends 0008 |

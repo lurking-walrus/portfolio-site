@@ -20,7 +20,7 @@ a database, auth, a CMS, or a second styling system.
 
 - **Framework**: Next.js 16 (App Router, Turbopack) · **Language**: TypeScript (strict)
 - **Styling**: Tailwind CSS v4 · **Lint/format**: Biome (not ESLint/Prettier)
-- **Unit**: Vitest · **E2E**: Playwright (local only, [ADR-0008](./docs/adr/0008-e2e-local-only.md))
+- **Unit**: Vitest · **E2E**: Playwright (local and nightly, never per PR, [ADR-0025](./docs/adr/0025-nightly-e2e.md))
 - **Env**: `@t3-oss/env-nextjs` + Zod (single var: `NEXT_PUBLIC_APP_URL`) · **PM**: pnpm
 
 ## The one rule that matters
